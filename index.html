@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الكاميرا</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#0e0f11;color:#f2f2f2;font-family:sans-serif}
+body{display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+.grid{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;align-content:start}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.empty{grid-column:1/-1;text-align:center;color:#9a9da3;padding:80px 16px;line-height:1.8}
+.bar{display:flex;justify-content:center;padding:18px}
+.shutter{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:transparent;position:relative;padding:0}
+.shutter::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.shutter:active::after{transform:scale(.88)}
+.viewer{position:fixed;inset:0;background:#000;display:none;flex-direction:column}
+.viewer.open{display:flex}
+.viewer img{flex:1;min-height:0;width:100%;object-fit:contain}
+.viewer button{margin:14px auto;background:#1b1d21;color:#fff;border:0;border-radius:10px;padding:10px 24px;font-size:16px}
+</style>
+</head>
+<body>
+<div class="grid" id="grid"></div>
+<div class="bar"><button class="shutter" id="shot" aria-label="التقاط صورة"></button></div>
+<div class="viewer" id="viewer"><img id="big" alt=""><button id="close">رجوع</button></div>
+<input type="file" id="fallback" accept="image/*" capture="environment" hidden>
+<script>
+const $=id=>document.getElementById(id);
+const photos=[];
+function render(){
+  const g=$('grid');g.innerHTML='';
+  if(!photos.length){g.innerHTML='<div class="empty">اضغط الزر الأبيض لالتقاط أول صورة.</div>';return}
+  photos.forEach(u=>{const i=document.createElement('img');i.src=u;i.onclick=()=>{$('big').src=u;$('viewer').classList.add('open')};g.appendChild(i)});
+}
+$('close').onclick=()=>$('viewer').classList.remove('open');
+function add(url){photos.unshift(url);render()}
+$('shot').onclick=async()=>{
+  const cam=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.Camera;
+  if(cam){
+    try{
+      const p=await cam.getPhoto({quality:90,resultType:'dataUrl',source:'CAMERA',saveToGallery:true});
+      add(p.dataUrl);
+    }catch(e){}
+  }else{$('fallback').click()}
+};
+$('fallback').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>add(r.result);r.readAsDataURL(f);e.target.value='';
+};
+render();
+</script>
+</body>
+</html>
