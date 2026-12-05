@@ -12,8 +12,12 @@
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:"Segoe UI",Tahoma,"Noto Sans Arabic",sans-serif}
 body{display:flex;flex-direction:column}
 .stage{position:relative;flex:1;min-height:0;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}
-video{width:100%;height:100%;object-fit:cover}
-video.mirror{transform:scaleX(-1)}
+video{width:100%;height:100%;object-fit:cover;transform:scaleX(var(--m,1)) scale(var(--z,1))}
+video.mirror{--m:-1}
+.stage{touch-action:none}
+.zoombox{position:absolute;left:16px;right:16px;bottom:14px;display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.45);border-radius:24px;padding:8px 16px;direction:ltr}
+.zoombox input{flex:1;accent-color:#fff}
+.zoombox span{min-width:44px;text-align:center;font-weight:600;font-size:15px}
 .msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted);line-height:1.8}
 .flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .25s}
 .flash.on{opacity:.85;transition:none}
@@ -43,6 +47,7 @@ button:focus-visible,.thumb:focus-visible{outline:3px solid #6aa9ff;outline-offs
   <video id="v" autoplay playsinline muted></video>
   <div class="msg" id="msg"></div>
   <div class="flash" id="flash"></div>
+  <div class="zoombox"><span id="zl">×1</span><input type="range" id="zr" min="0" max="100" value="0" aria-label="التقريب"></div>
 </div>
 <div class="bar">
   <div class="thumb" id="thumb" role="button" tabindex="0" aria-label="فتح المعرض">المعرض</div>
@@ -75,6 +80,7 @@ async function start(){
   try{
     stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080}},audio:false});
     v.srcObject=stream;
+    initZoom();
     v.classList.toggle('mirror',facing==='user');
     showMsg('');
   }catch(e){
@@ -87,7 +93,8 @@ $('shot').onclick=()=>{
   c.width=v.videoWidth;c.height=v.videoHeight;
   const x=c.getContext('2d');
   if(facing==='user'){x.translate(c.width,0);x.scale(-1,1)}
-  x.drawImage(v,0,0);
+  const sw=v.videoWidth/dz,sh=v.videoHeight/dz;
+  x.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,0,0,c.width,c.height);
   const url=c.toDataURL('image/jpeg',.92);
   photos.unshift(url);
   const t=$('thumb');t.style.backgroundImage='url('+url+')';t.textContent='';
@@ -112,6 +119,33 @@ $('vdel').onclick=()=>{
   const t=$('thumb');
   if(photos.length){t.style.backgroundImage='url('+photos[0]+')'}else{t.style.backgroundImage='';t.textContent='المعرض'}
 };
+let hwMax=1,dz=1;
+function initZoom(){
+  const t=stream.getVideoTracks()[0];
+  const caps=t.getCapabilities?t.getCapabilities():{};
+  hwMax=caps.zoom?caps.zoom.max:1;
+  applyZoom();
+}
+function applyZoom(){
+  const z=Math.pow(100,$('zr').value/100);
+  $('zl').textContent='\u00d7'+(z<10?z.toFixed(1):Math.round(z));
+  const hw=Math.max(1,Math.min(z,hwMax));
+  dz=z/hw;
+  if(hwMax>1&&stream){
+    stream.getVideoTracks()[0].applyConstraints({advanced:[{zoom:hw}]}).catch(()=>{dz=z;v.style.setProperty('--z',dz)});
+  }
+  v.style.setProperty('--z',dz);
+}
+$('zr').oninput=applyZoom;
+let pd=0,pz=1;
+const dist=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+document.querySelector('.stage').addEventListener('touchstart',e=>{if(e.touches.length===2){pd=dist(e);pz=Math.pow(100,$('zr').value/100)}},{passive:true});
+document.querySelector('.stage').addEventListener('touchmove',e=>{
+  if(e.touches.length===2&&pd){
+    const z=Math.min(100,Math.max(1,pz*dist(e)/pd));
+    $('zr').value=100*Math.log(z)/Math.log(100);applyZoom();
+  }
+},{passive:true});
 start();
 </script>
 </body>
