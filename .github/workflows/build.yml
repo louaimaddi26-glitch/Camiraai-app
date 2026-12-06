@@ -1,5 +1,6 @@
 name: Build APK
 on:
+  push:
   workflow_dispatch:
 jobs:
   build:
@@ -15,20 +16,15 @@ jobs:
           java-version: 17
       - name: Prepare Capacitor project
         run: |
-          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
-          REPO="${GITHUB_REPOSITORY#*/}"
-          URL="https://${OWNER}.github.io/${REPO}/"
-          echo "App will load: $URL"
           mkdir -p www
           cp index.html www/index.html
           npm init -y
           npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          cat > capacitor.config.json <<JSON
+          cat > capacitor.config.json <<'JSON'
           {
             "appId": "com.example.camera",
             "appName": "Camera",
-            "webDir": "www",
-            "server": { "url": "${URL}", "cleartext": false }
+            "webDir": "www"
           }
           JSON
           npx cap add android
