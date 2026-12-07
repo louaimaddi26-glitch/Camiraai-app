@@ -25,6 +25,7 @@ jobs:
           cp node_modules/onnxruntime-web/dist/ort.min.js www/ort/
           cp node_modules/onnxruntime-web/dist/*.wasm www/ort/
           curl -fL --retry 3 -o www/model.onnx https://huggingface.co/jonathanst29/tinier-upscale-models/resolve/main/realesr-general-x4v3.onnx || curl -fL --retry 3 -o www/model.onnx https://huggingface.co/relax123666/clearpic-models/resolve/main/realesr-general-x4v3.onnx
+          curl -fL --retry 3 -o www/model_plus.onnx https://huggingface.co/relax123666/clearpic-models/resolve/main/RealESRGAN_x4plus.onnx
           ls -la www www/ort
           cat > capacitor.config.json <<'JSON'
           {
@@ -40,7 +41,7 @@ jobs:
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          for i in 1 2 3 4; do ./gradlew assembleDebug --no-daemon && exit 0; echo "Attempt $i failed, retrying..."; sleep 30; done; exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: camera-apk
